@@ -21,7 +21,7 @@ class Settings:
     baseline: tuple[float, float]       # s
     # Reconstructions written per subject, the first one is the main analysis:
     # "brain" = brain components only, "artifact" = eye, heart and muscle removed,
-    # "blink" = eye blinks removed
+    # "blink" = eye blinks removed (ICLabel "eye blink" that also follows the EOG)
     variants: tuple[str, ...]
 
     # Task
@@ -48,6 +48,7 @@ class Settings:
     # ICA
     ica_reject_uv: float = 500.0        # peak-to-peak per window, ICA fit only
     ica_max_iter: int = 1000
+    blink_min_eog_correlation: float = 0.3  # "blink" variant only
 
     # Quality control
     midfrontal: tuple[str, ...] = ("FCz", "FC1", "FC2", "Fz", "F1", "F2")

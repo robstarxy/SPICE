@@ -58,7 +58,7 @@ Each dataset lists the ICA reconstructions it writes; the first is the main one.
 | --- | --- |
 | `brain` | brain components only |
 | `artifact` | eye, heart and muscle components removed |
-| `blink` | eye blink components removed |
+| `blink` | components that ICLabel calls eye blink and that correlate with the EOG (at least 0.3) |
 
 ## Adding a dataset
 
@@ -148,7 +148,7 @@ The paper's method description is short, so the authors' MATLAB scripts (in
 | Reference | average | CPz recovered, mastoids and eyes dropped, then average | as the scripts |
 | Bad channels | visual inspection | FASTER and EEGLAB rejection, plus hand-picked channels | `pyprep` RANSAC, plus the hand-picked channels |
 | Bad epochs | visual inspection, removed | FASTER, removed | automatic marking, kept and flagged |
-| ICA | removes eye blinks | Infomax; blink component picked by VEOG correlation and by hand | extended Picard; ICLabel blink components, checked against VEOG |
+| ICA | removes eye blinks | Infomax; blink component picked by VEOG correlation and by hand | extended Picard; ICLabel blink components with a VEOG correlation of at least 0.3 |
 | Event | stimulus presentation | stimulus and feedback | stimulus and feedback; feedback is the model input |
 | Baseline | not specified | -200 to 0 ms | -200 to 0 ms |
 

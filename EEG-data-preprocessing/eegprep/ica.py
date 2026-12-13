@@ -72,13 +72,14 @@ def run(study: Study, subject: str) -> None:
         result = label_components(copy, ica, method="iclabel")
     labels = list(result["labels"])
     correlation = eog_correlations(ica, copy)
-    blinks = components(labels, RECONSTRUCTIONS["blink"][1])
+    labelled = components(labels, RECONSTRUCTIONS["blink"][1])
+    blinks = [i for i in labelled if correlation[i] >= settings.blink_min_eog_correlation]
     if "blink" in settings.variants and not blinks:
-        print(f"WARNING {subject}: ICLabel found no eye blink component, blinks remain", flush=True)
+        print(f"WARNING {subject}: no eye blink component follows the EOG, blinks remain", flush=True)
 
     for variant in settings.variants:
         mode, classes = RECONSTRUCTIONS[variant]
-        picked = components(labels, classes)
+        picked = blinks if variant == "blink" else components(labels, classes)
         if mode == "include" and not picked:
             raise RuntimeError(f"{subject}: ICLabel found no {variant} component")
         # n_pca_components=rank: otherwise MNE adds the leftover PCA dimensions back
@@ -96,6 +97,7 @@ def run(study: Study, subject: str) -> None:
         "n_brain": len(components(labels, RECONSTRUCTIONS["brain"][1])),
         "n_eye_heart_muscle": len(components(labels, RECONSTRUCTIONS["artifact"][1])),
         "n_blink": len(blinks),
+        "n_blink_iclabel": len(labelled),
         "blink_eog_correlation": float(correlation[blinks].max()) if blinks else None,
         "max_eog_correlation": float(correlation.max()),
         "label_counts": pd.Series(labels).value_counts().to_dict(),
