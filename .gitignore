@@ -71,3 +71,9 @@ weinhardt2026/studies/*/data/*.pt
 # Exceptions
 slurm_jobs/*
 weinhardt2026/studies/*/figures/*
+
+
+# Data
+mjhn7-osfstorage-archive/
+papers/
+EEG-data-preprocessing/output/
