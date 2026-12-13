@@ -4,7 +4,8 @@ import numpy as np
 import pandas as pd
 from sklearn.linear_model import LogisticRegression
 
-import config
+from eegprep.settings import Settings
+from eegprep.study import Study
 
 N_TIME_BINS = 8
 
@@ -21,16 +22,17 @@ def binned_features(data: np.ndarray) -> np.ndarray:
     return features / np.sqrt(features.shape[1])
 
 
-def behaviour_features(trials: pd.DataFrame) -> np.ndarray:
+def behaviour_features(trials: pd.DataFrame, settings: Settings) -> np.ndarray:
     """What is known after trial t without EEG: choice, payoff, last seen payoff per option."""
+    n_options = settings.n_options
     choice = trials["choice"].fillna(-1).astype(int).to_numpy()
-    reward = trials["reward"].fillna(0).to_numpy() / 100
-    onehot = np.eye(5)[choice][:, :4]
-    last_seen = np.full((len(trials), 4), 0.5)
-    state, block = np.full(4, 0.5), None
+    reward = trials["reward"].fillna(0).to_numpy() / settings.reward_scale
+    onehot = np.eye(n_options + 1)[choice][:, :n_options]  # missed (-1): all zeros
+    last_seen = np.full((len(trials), n_options), 0.5)
+    state, block = np.full(n_options, 0.5), None
     for i, (b, c, r) in enumerate(zip(trials["block"], choice, reward)):
         if b != block:
-            state, block = np.full(4, 0.5), b
+            state, block = np.full(n_options, 0.5), b
         if c >= 0:
             state[c] = r
         last_seen[i] = state
@@ -63,17 +65,17 @@ def shift_within_blocks(values: np.ndarray, blocks: np.ndarray, rng) -> np.ndarr
     return shifted
 
 
-def current_choice(signal: np.ndarray, trials: pd.DataFrame, rng) -> dict:
+def current_choice(signal: np.ndarray, trials: pd.DataFrame, settings: Settings, rng) -> dict:
     keep = (~trials["missed"] & ~trials["eeg_missing"]).to_numpy()
     features, blocks = signal[keep], trials["block"].to_numpy()[keep]
     target = trials["choice"].to_numpy()[keep].astype(int)
     accuracy, _ = cross_validated(features, target, blocks)
     null = [cross_validated(features, shift_within_blocks(target, blocks, rng), blocks)[0]
-            for _ in range(config.LEAKAGE_PERMUTATIONS)]
+            for _ in range(settings.leakage_permutations)]
     return {"accuracy": accuracy, "chance": float(np.mean(null)), "p": permutation_p(accuracy, null)}
 
 
-def next_choice(signal: np.ndarray, trials: pd.DataFrame, rng) -> dict:
+def next_choice(signal: np.ndarray, trials: pd.DataFrame, settings: Settings, rng) -> dict:
     """Gain of adding the signal to the behaviour-only prediction of the next choice.
 
     The null shuffles the signal among trials with the same block and current choice.
@@ -83,15 +85,15 @@ def next_choice(signal: np.ndarray, trials: pd.DataFrame, rng) -> dict:
     keep &= (choice >= 0) & (np.append(choice[1:], -1) >= 0) & ~trials["eeg_missing"].to_numpy()
     rows = np.flatnonzero(keep)
     target, blocks = choice[rows + 1], block[rows]
-    base = behaviour_features(trials)[rows]
+    base = behaviour_features(trials, settings)[rows]
     features = signal[rows]
 
     base_accuracy, base_likelihood = cross_validated(base, target, blocks)
     accuracy, likelihood = cross_validated(np.hstack([base, features]), target, blocks)
     groups = [np.flatnonzero((blocks == b) & (choice[rows] == c))
-              for b in np.unique(blocks) for c in range(4)]
+              for b in np.unique(blocks) for c in range(settings.n_options)]
     null = []
-    for _ in range(config.LEAKAGE_PERMUTATIONS):
+    for _ in range(settings.leakage_permutations):
         order = np.arange(len(rows))
         for group in groups:
             order[group] = rng.permutation(group)
@@ -101,18 +103,19 @@ def next_choice(signal: np.ndarray, trials: pd.DataFrame, rng) -> dict:
             "gain_over_null": float(gain - np.mean(null)), "p": permutation_p(gain, null)}
 
 
-def run(subject: str) -> None:
-    folder = config.subject_dir(subject)
+def run(study: Study, subject: str) -> None:
+    settings = study.settings
+    folder = settings.subject_dir(subject)
     trials = pd.read_csv(folder / "trials.csv")
     result = {}
-    for variant in config.VARIANTS:
+    for variant in settings.variants:
         with np.load(folder / f"epochs_feedback_{variant}.npz") as file:
             after = file["times"] >= 0
             signals = {f"eeg_{variant}": binned_features(file["eeg"][:, :, after])}
-            if variant == "brain":
+            if variant == settings.variants[0]:
                 signals["eog"] = binned_features(file["eog"][:, :, after])
         for name, signal in signals.items():
-            rng = np.random.default_rng(config.SEED)
-            result[name] = {"current_choice": current_choice(signal, trials, rng),
-                            "next_choice": next_choice(signal, trials, rng)}
-    config.write_log(subject, "leakage", result)
+            rng = np.random.default_rng(settings.seed)
+            result[name] = {"current_choice": current_choice(signal, trials, settings, rng),
+                            "next_choice": next_choice(signal, trials, settings, rng)}
+    settings.write_log(subject, "leakage", result)

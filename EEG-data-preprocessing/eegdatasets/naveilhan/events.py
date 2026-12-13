@@ -1,31 +1,16 @@
-"""Find complete recordings and turn their event markers into one trial table per subject."""
+"""Turn the event markers of a recording into one trial table."""
 
 import numpy as np
 import pandas as pd
 from pymatreader import read_mat
 
-import config
+from eegdatasets.naveilhan import config
 
 SUFFIX = "_merged_EEG"
 
 
 def set_path(subject: str):
     return config.RAW_DIR / f"{subject}{SUFFIX}.set"
-
-
-def find_subjects() -> tuple[list[str], dict[str, str]]:
-    """Return (complete subjects, {incomplete subject: reason})."""
-    stems = sorted({p.stem.removesuffix(SUFFIX) for p in config.RAW_DIR.glob(f"*{SUFFIX}.*")})
-    complete, incomplete = [], {}
-    for subject in stems:
-        header, data = set_path(subject), set_path(subject).with_suffix(".fdt")
-        if not header.exists():
-            incomplete[subject] = "no .set file"
-        elif not data.exists():
-            incomplete[subject] = "no .fdt file"
-        else:
-            complete.append(subject)
-    return complete, incomplete
 
 
 def _as_list(value) -> list:
@@ -98,11 +83,5 @@ def build_trial_table(subject: str, events: list[dict]) -> pd.DataFrame:
     return table.drop(columns="marker_slot")
 
 
-def run(subject: str) -> None:
-    table = build_trial_table(subject, read_events(subject))
-    table.to_csv(config.subject_dir(subject) / "trials.csv", index=False)
-    config.write_log(subject, "events", {
-        "n_trials": len(table),
-        "n_blocks": int(table["block"].nunique()),
-        "n_missed": int(table["missed"].sum()),
-    })
+def read_trials(subject: str) -> pd.DataFrame:
+    return build_trial_table(subject, read_events(subject))
