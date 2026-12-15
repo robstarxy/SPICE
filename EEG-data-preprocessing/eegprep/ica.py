@@ -68,10 +68,11 @@ def run(study: Study, subject: str) -> None:
     marks.add(copy, amplitude_annotations(copy, settings.ica_reject_uv))
 
     ica = fit_ica(copy, rank, settings)
+    labelling = raw.copy().filter(settings.label_highpass, settings.ica_band[1], picks=["eeg", "eog"])
     with warnings.catch_warnings():
-        # ICLabel expects a 1-100 Hz band; the 1.5 Hz edge follows Naveilhan et al.
+        # ICLabel expects 1-100 Hz; the authors label unfiltered data, see Settings.label_highpass
         warnings.filterwarnings("ignore", message=".*not filtered between 1 and 100 Hz.*")
-        result = label_components(copy, ica, method="iclabel")
+        result = label_components(labelling, ica, method="iclabel")
     labels = list(result["labels"])
     correlation = eog_correlations(ica, copy)
     labelled = components(labels, RECONSTRUCTIONS["blink"][1])

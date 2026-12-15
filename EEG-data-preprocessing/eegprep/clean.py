@@ -2,8 +2,9 @@
 
 import mne
 import numpy as np
-from meegkit import dss
+from meegkit.dss import dss_line
 from pyprep import NoisyChannels
+from scipy.signal import welch
 
 from eegprep import marks
 from eegprep.settings import Settings
@@ -38,12 +39,38 @@ def manual_annotations(subject: str, settings: Settings) -> mne.Annotations | No
     return mne.read_annotations(path) if path.exists() else None
 
 
-def remove_line_noise(raw: mne.io.BaseRaw, line_freq: float) -> int:
+def line_peak(data: np.ndarray, sfreq: float, line_freq: float, search: float) -> tuple[float, float]:
+    """(frequency, power relative to its flanks) of the strongest peak near the line frequency.
+
+    `data` has shape (n_times, n_channels). The flanks are 4 Hz wide, 4 Hz away on each side.
+    """
+    freqs, power = welch(data, fs=sfreq, nperseg=int(8 * sfreq), axis=0)
+    power = power.mean(axis=1)
+    flanks = ((freqs >= line_freq - 6) & (freqs <= line_freq - 2)) | ((freqs >= line_freq + 2) & (freqs <= line_freq + 6))
+    near = (freqs >= line_freq - search) & (freqs <= line_freq + search)
+    peak = np.argmax(power[near])
+    return float(freqs[near][peak]), float(power[near][peak] / np.median(power[flanks]))
+
+
+def remove_line_noise(raw: mne.io.BaseRaw, settings: Settings) -> dict:
+    """Zapline-Plus style: find the line frequency, remove DSS components until the peak is gone.
+
+    meegkit's `dss_line_iter` is not used: it hands back the unchanged data when its first pass
+    over-corrects, which left a visible 50 Hz peak in the recordings.
+    """
     picks = mne.pick_types(raw.info, eeg=True)
+    sfreq = raw.info["sfreq"]
     data = raw.get_data(picks=picks).T * 1e6
-    cleaned, n_iterations = dss.dss_line_iter(data, line_freq, raw.info["sfreq"])
-    raw._data[picks] = cleaned.T * 1e-6
-    return int(n_iterations)
+    frequency, before = line_peak(data, sfreq, settings.line_freq, settings.line_search)
+    after, n_components = before, 0
+    while after > settings.line_noise_target and n_components < settings.line_noise_max_components:
+        n_components += 1
+        cleaned, _ = dss_line(data, frequency, sfreq, nremove=n_components, nfft=1024)
+        after = line_peak(cleaned, sfreq, settings.line_freq, settings.line_search)[1]
+    if n_components:
+        raw._data[picks] = cleaned.T * 1e-6
+    return {"line_noise_frequency": frequency, "line_noise_components": n_components,
+            "line_peak_before": before, "line_peak_after": after}
 
 
 def find_bad_channels(raw: mne.io.BaseRaw, settings: Settings) -> tuple[list[str], dict[str, int]]:
@@ -79,7 +106,7 @@ def run(study: Study, subject: str) -> None:
         marks.add(raw, mne.Annotations(manual.onset, manual.duration, manual.description))
 
     known = list(raw.info["bads"])  # named by the dataset, interpolated in any case
-    n_line_iterations = remove_line_noise(raw, settings.line_freq)
+    line_noise = remove_line_noise(raw, settings)
     detected, flags = find_bad_channels(raw, settings)
     bads = sorted(set(detected) | set(known))
     raw.info["bads"] = bads
@@ -90,7 +117,7 @@ def run(study: Study, subject: str) -> None:
     settings.write_log(subject, "clean", {
         "crop_offset_s": offset,
         "duration_min": float(raw.times[-1] / 60),
-        "line_noise_iterations": n_line_iterations,
+        **line_noise,
         "bad_channels": bads,
         "n_interpolated": len(bads),
         "bad_channel_flags": flags,

@@ -15,7 +15,7 @@ class Settings:
 
     # Signal
     line_freq: float                    # Hz
-    ica_band: tuple[float, float]       # Hz, copy used to fit and label the ICA
+    ica_band: tuple[float, float]       # Hz, copy used to fit the ICA (its upper edge also limits the labelling copy)
     final_band: tuple[float, float]     # Hz
     epoch_window: tuple[float, float]   # s around the event
     baseline: tuple[float, float]       # s
@@ -38,6 +38,12 @@ class Settings:
     artifact_band: tuple[float, float] = (1.0, 40.0)  # Hz, detection copy only
     artifact_z: float = 5.0             # robust z of median-channel peak-to-peak
 
+    # Line noise (Zapline-Plus style): peak searched within +-line_search of line_freq, DSS
+    # components removed until the peak is at most line_noise_target times its flanks
+    line_search: float = 0.5            # Hz
+    line_noise_target: float = 1.05
+    line_noise_max_components: int = 5
+
     # Bad channels, as in the authors' bemobil config: correlation < 0.8 for > 50 % of
     # the recording, 5 repetitions, rejected if flagged in >= 50 % of them (3 of 5),
     # at most about 1/5 of the 64 channels (the flag threshold rises to keep to this)
@@ -48,6 +54,9 @@ class Settings:
     bad_channel_max: int = 13
 
     # ICA
+    # ICLabel input: None = no high-pass (the authors' bemobil setting; a high-pass makes ICLabel
+    # call many components muscle), otherwise the high-pass edge in Hz
+    label_highpass: float | None = None
     ica_reject_uv: float = 500.0        # peak-to-peak per window, ICA fit only
     ica_max_iter: int = 1000
     blink_min_eog_correlation: float = 0.3  # "blink" variant only

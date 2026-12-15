@@ -12,6 +12,7 @@ SETTINGS = Settings(
     variants=("blink",),            # add "brain" for a sensitivity analysis (~5 GB more)
     n_options=3,
     reward_scale=1.0,
+    label_highpass=1.0,             # unchanged: ICLabel input band 1-100 Hz
     bad_channel_runs=10,            # unchanged: the 5-run, capped setting is the Naveilhan authors'
     bad_channel_min_flags=5,
     bad_channel_max=10_000,         # no cap

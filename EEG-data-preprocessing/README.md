@@ -99,7 +99,8 @@ a gain from the EEG alone may be a real neural signal.
 | Dropped channels | none | mastoids, EKG, audio, empty |
 | Resampling before cleaning | none | to 250 Hz |
 | Line noise | 50 Hz | 60 Hz |
-| ICA fit and labelling band | 1.5-100 Hz | 1-100 Hz |
+| ICA fit band | 1.5-100 Hz | 1-100 Hz |
+| ICLabel input | 100 Hz low-pass only | 1-100 Hz |
 | Main ICA variant | `brain_other` | `blink` |
 | Sensitivity variants | `brain`, `artifact` | none by default; add `brain` to `variants` |
 | Final band-pass | 0.3-60 Hz | 0.1-20 Hz |
@@ -120,9 +121,10 @@ marking that flags trials instead of dropping them (see `eegprep/settings.py`).
 | Step | Paper | Here |
 | --- | --- | --- |
 | Artifact segments | visual inspection in the paper; the authors' scripts remove ASR-flagged inter-event intervals (burst criterion 10, up to 5 %, on a 10-50 Hz copy) | automatic marking by median-channel peak-to-peak, kept and flagged (`eeg_missing`) |
-| Line noise | Zapline-plus | `meegkit` iterative Zapline |
+| Line noise | Zapline-plus (finds the frequency, 50.02 Hz in sub-10) | frequency found in the data, then `meegkit` DSS components removed until the peak is at most 1.05 times its flanks (not `dss_line_iter`, which returned the data unchanged) |
 | Bad channels | BeMoBIL detection (authors' config: correlation 0.8, 5 runs, flagged in at least half, at most 13 channels) | `pyprep` RANSAC with the same thresholds, 5 runs, at least 3 flags, at most 13 channels (ties may exceed it) |
 | ICA | AMICA with sample rejection | extended Picard; 1 s windows above 500 uV left out of the fit |
+| ICLabel input | unfiltered data (a 1.5 Hz high-pass made ICLabel call 25 of 60 components muscle in sub-10; unfiltered gives the authors' 14 brain, 38 other, 8 removed) | the same: only a 100 Hz low-pass |
 | Dipole fit | DipFit (residual-variance threshold 100, so it rejects nothing) | left out |
 | Component classes kept | ICLabel brain and other, by top class | main variant `brain_other`; the `brain` variant keeps brain only |
 | Final band-pass | 0.3-60 Hz | 0.3-60 Hz |
@@ -133,7 +135,10 @@ marking that flags trials instead of dropping them (see `eegprep/settings.py`).
 - **Fewer subjects than the paper.** 36 recordings are complete, the paper reports
   50. `049` has no `.fdt` file and `051`, `054`, `055` have no `.set` file. They are
   skipped and listed at the start of each run.
-- **No group labels.** The archive does not say who is in the ADHD or control group.
+- **Group labels are coded, not named.** `Preprocessing/PROMENAD_suivi_sujets.xlsx` lists 55 subjects with a
+  `Group` column (30 `S`, 25 `T`; it matches the letter in the file name) but nothing says which letter is ADHD.
+  `S` = *sujet* (patient) and `T` = *témoin* (control) is a guess from French, not documented. Of the 43
+  recordings with a `.set` file, 17 are `S` and 22 `T`; four have no sheet row under that name.
 - **No codebook.** The marker names mislead: the marker named "Answer" (`9`) is the
   onset of the choice display.
 - **Undocumented marker.** `0` precedes every named marker by about 32 ms. The
