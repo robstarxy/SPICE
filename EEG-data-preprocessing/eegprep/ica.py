@@ -16,6 +16,8 @@ RECONSTRUCTIONS = {
     "brain": ("include", ("brain",)),
     "artifact": ("exclude", ("eye blink", "heart beat", "muscle artifact")),
     "blink": ("exclude", ("eye blink",)),
+    # the authors' bemobil setting (iclabel_classes [1, 7]): Brain and Other are kept
+    "brain_other": ("include", ("brain", "other")),
 }
 
 

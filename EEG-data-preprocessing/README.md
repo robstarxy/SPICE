@@ -5,7 +5,7 @@ everything that belongs to one study is in `eegdatasets/<name>/`.
 
 | Dataset | Task | Raw data |
 | --- | --- | --- |
-| `naveilhan` | four-armed restless bandit, Naveilhan et al. (2026) | `../mjhn7-osfstorage-archive/Raw_data` |
+| `naveilhan` | four-armed restless bandit, Naveilhan et al. (2026) | `../mjhn7-osfstorage-archive/Set/Set` |
 | `campbell` | three-armed bandit with alcohol and non-alcohol cues, Campbell et al. | `../campbell_2023_data/ds004595` (OpenNeuro ds004595) |
 
 Settings and open problems of both are listed [below](#settings-per-dataset).
@@ -58,6 +58,7 @@ Each dataset lists the ICA reconstructions it writes; the first is the main one.
 | --- | --- |
 | `brain` | brain components only |
 | `artifact` | eye, heart and muscle components removed |
+| `brain_other` | brain and "other" components (`naveilhan` only, its main variant): the authors' bemobil setting, which removes eye, heart, muscle, line and channel noise |
 | `blink` | components that ICLabel calls eye blink and that correlate with the EOG (at least 0.3) |
 
 ## Adding a dataset
@@ -99,9 +100,9 @@ a gain from the EEG alone may be a real neural signal.
 | Resampling before cleaning | none | to 250 Hz |
 | Line noise | 50 Hz | 60 Hz |
 | ICA fit and labelling band | 1.5-100 Hz | 1-100 Hz |
-| Main ICA variant | `brain` | `blink` |
-| Sensitivity variant | `artifact` | none by default; add `brain` to `variants` |
-| Final band-pass | 0.3-40 Hz | 0.1-20 Hz |
+| Main ICA variant | `brain_other` | `blink` |
+| Sensitivity variants | `brain`, `artifact` | none by default; add `brain` to `variants` |
+| Final band-pass | 0.3-60 Hz | 0.1-20 Hz |
 | Epoch around the event | -400 to 800 ms | -500 to 1000 ms |
 | Baseline | -200 to 0 ms | -200 to 0 ms |
 | EEGNet input | 128 Hz, -200 to 800 ms | 128 Hz, -200 to 800 ms |
@@ -118,11 +119,13 @@ marking that flags trials instead of dropping them (see `eegprep/settings.py`).
 
 | Step | Paper | Here |
 | --- | --- | --- |
-| Artifact segments | visual inspection, removed | automatic marking, kept and flagged (`eeg_missing`) |
+| Artifact segments | visual inspection in the paper; the authors' scripts remove ASR-flagged inter-event intervals (burst criterion 10, up to 5 %, on a 10-50 Hz copy) | automatic marking by median-channel peak-to-peak, kept and flagged (`eeg_missing`) |
 | Line noise | Zapline-plus | `meegkit` iterative Zapline |
-| Bad channels | BeMoBIL detection | `pyprep` RANSAC with the paper's thresholds |
+| Bad channels | BeMoBIL detection (authors' config: correlation 0.8, 5 runs, flagged in at least half, at most 13 channels) | `pyprep` RANSAC with the same thresholds, 5 runs, at least 3 flags, at most 13 channels (ties may exceed it) |
 | ICA | AMICA with sample rejection | extended Picard; 1 s windows above 500 uV left out of the fit |
-| Dipole fit | DipFit | left out |
+| Dipole fit | DipFit (residual-variance threshold 100, so it rejects nothing) | left out |
+| Component classes kept | ICLabel brain and other, by top class | main variant `brain_other`; the `brain` variant keeps brain only |
+| Final band-pass | 0.3-60 Hz | 0.3-60 Hz |
 | Model input | - | 128 Hz, -200 to +800 ms |
 
 ### Problems

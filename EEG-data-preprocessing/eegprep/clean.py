@@ -60,7 +60,12 @@ def find_bad_channels(raw: mne.io.BaseRaw, settings: Settings) -> tuple[list[str
                                     frac_bad=settings.bad_channel_fraction)
         for name in detector.bad_by_ransac:
             flags[str(name)] = flags.get(str(name), 0) + 1
-    bads = {name for name, n in flags.items() if n >= settings.bad_channel_min_flags}
+    threshold = settings.bad_channel_min_flags
+    ranked = sorted(flags.values(), reverse=True)
+    if len(ranked) >= settings.bad_channel_max:
+        # bemobil: raise the threshold to the flag count of the cap-th channel (ties may exceed the cap)
+        threshold = max(threshold, ranked[settings.bad_channel_max - 1])
+    bads = {name for name, n in flags.items() if n >= threshold}
     return sorted(bads | {str(name) for name in flat}), flags
 
 

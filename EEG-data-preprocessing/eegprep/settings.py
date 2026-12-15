@@ -38,12 +38,14 @@ class Settings:
     artifact_band: tuple[float, float] = (1.0, 40.0)  # Hz, detection copy only
     artifact_z: float = 5.0             # robust z of median-channel peak-to-peak
 
-    # Bad channels (Naveilhan et al.: correlation < 0.8 for > 50 % of the recording,
-    # 10 repetitions, rejected if flagged in >= 50 % of them)
+    # Bad channels, as in the authors' bemobil config: correlation < 0.8 for > 50 % of
+    # the recording, 5 repetitions, rejected if flagged in >= 50 % of them (3 of 5),
+    # at most about 1/5 of the 64 channels (the flag threshold rises to keep to this)
     bad_channel_correlation: float = 0.8
     bad_channel_fraction: float = 0.5
-    bad_channel_runs: int = 10
-    bad_channel_min_flags: int = 5
+    bad_channel_runs: int = 5
+    bad_channel_min_flags: int = 3
+    bad_channel_max: int = 13
 
     # ICA
     ica_reject_uv: float = 500.0        # peak-to-peak per window, ICA fit only
